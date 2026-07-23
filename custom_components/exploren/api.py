@@ -133,7 +133,6 @@ class ExplorenApi:
         *,
         json_body: Any | None = None,
         retry: bool = True,
-        allow_not_found: bool = False,
     ) -> Any:
         token = await self._valid_token()
         headers = {**self._base_headers(), "Authorization": f"Bearer {token}"}
@@ -144,20 +143,13 @@ class ExplorenApi:
                 if resp.status == 401 and retry:
                     await self._refresh()
                     return await self._request(
-                        method,
-                        path,
-                        json_body=json_body,
-                        retry=False,
-                        allow_not_found=allow_not_found,
+                        method, path, json_body=json_body, retry=False
                     )
                 data = await self._read(resp)
                 status = resp.status
         except aiohttp.ClientError as err:
             raise ExplorenError(f"Connection error: {err}") from err
 
-        # Some endpoints (e.g. session/active) 404 to mean "nothing here".
-        if status == 404 and allow_not_found:
-            return None
         if status == 401:
             raise ExplorenAuthError(f"{method} {path} -> 401: {data}")
         if status >= 400:
@@ -192,22 +184,14 @@ class ExplorenApi:
         """A current access token (refreshed if needed) for the websocket."""
         return await self._valid_token()
 
-    async def start_session(self, evse_identifier: int | str) -> Any:
-        # `evseId` is the EVSE's public identifier (e.g. "3692"), not its
-        # internal id. Sent numeric when it looks numeric, else as-is.
-        value: int | str = (
-            int(evse_identifier)
-            if str(evse_identifier).isdigit()
-            else evse_identifier
-        )
+    async def start_session(self, evse_id: int | str) -> Any:
+        # `evseId` in the start body is the EVSE's internal id (e.g. 3760), NOT
+        # its public identifier (3692, which is what the session echoes back).
+        value: int | str = int(evse_id) if str(evse_id).isdigit() else evse_id
         return await self._request(
-            "POST",
-            "/app/session/start",
-            json_body={"evseId": value, "source": "App"},
+            "POST", "/app/session/start", json_body={"evseId": value}
         )
 
     async def stop_session(self, session_id: int | str) -> Any:
-        # 404 means the session already ended: a no-op for a stop action.
-        return await self._request(
-            "POST", f"/app/session/{session_id}/stop", allow_not_found=True
-        )
+        # App calls POST /app/session/{id}/end (not /stop).
+        return await self._request("POST", f"/app/session/{session_id}/end")

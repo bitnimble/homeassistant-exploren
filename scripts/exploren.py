@@ -204,11 +204,11 @@ def start(evse_id):
         evse = int(evse_id)
     except ValueError:
         sys.exit(f"evseId must be a number, got {evse_id!r}")
-    _show(*authed_request("POST", "/app/session/start", body={"evseId": evse, "source": "App"}))
+    _show(*authed_request("POST", "/app/session/start", body={"evseId": evse}))
 
 
 def stop(session_id):
-    _show(*authed_request("POST", f"/app/session/{session_id}/stop"))
+    _show(*authed_request("POST", f"/app/session/{session_id}/end"))
 
 
 def get(path):

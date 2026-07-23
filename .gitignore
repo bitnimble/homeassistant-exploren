@@ -8,3 +8,6 @@ __pycache__/
 # APK dump kept locally for reverse-engineering, not part of the integration
 *.xapk
 *.apk
+
+# decompiled app bundle (RE reference, huge)
+decompiled/
