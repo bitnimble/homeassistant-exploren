@@ -52,7 +52,7 @@ integration bug.
 Auth is AMPECO-native Laravel Passport (`/app/oauth/token` password grant);
 all state comes from a single `/app/personal/charge-points` call (each connector
 embeds its active `session`), and charging is driven via `/app/session/start`
-and `/app/session/{id}/stop`. See [`API.md`](API.md) for the full
+and `/app/session/{id}/end`. See [`API.md`](API.md) for the full
 reverse-engineered API reference.
 
 [`scripts/exploren.py`](scripts/exploren.py) is a standalone CLI (no HA needed)

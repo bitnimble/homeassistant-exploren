@@ -193,5 +193,4 @@ class ExplorenApi:
         )
 
     async def stop_session(self, session_id: int | str) -> Any:
-        # App calls POST /app/session/{id}/end (not /stop).
         return await self._request("POST", f"/app/session/{session_id}/end")

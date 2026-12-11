@@ -59,10 +59,10 @@ Returns `{ "data": [ chargePoint ] }`. Each charge point has `evses[]`, and
 enough to render live session state, no separate session request is needed.
 
 Two distinct ids matter:
-- `evse.id`, internal EVSE id (e.g. `"3760"`); use it as the stable device key.
-- `evse.identifier`, the public EVSE id (e.g. `"3692"`); this is what the API
-  means by `evseId` (it equals `session.evseId`), and it's what you pass to
-  start a session.
+- `evse.id`, internal EVSE id (e.g. `"3760"`); the stable device key, and what
+  you pass as `evseId` to start a session.
+- `evse.identifier`, the public EVSE id (e.g. `"3692"`); what a session echoes
+  back as `session.evseId`.
 
 Related: `/app/home/charge-points`, `/app/personal/charge-points/evses/`,
 `/app/personal/charge-point/{id}`.
@@ -70,17 +70,19 @@ Related: `/app/home/charge-points`, `/app/personal/charge-points/evses/`,
 ## 3. Start charge ("Tap to confirm charge"), `POST /app/session/start`
 
 ```json
-{ "evseId": <evse.identifier>, "source": "App" }
+{ "evseId": <evse.id> }
 ```
-Note `evseId` is the EVSE **identifier** (`3692`), not the internal `id`
-(`3760`). Optional: `paymentMethodId`, `tariffId`, `autocharge`,
-`reservationId`, `amount`.
+`evseId` is the **internal** EVSE `id` (`3760`); the public `identifier`
+(`3692`) returns `408 {"message": "Access is restricted"}`. → `202` with the
+new session (`status: "starting"`). Optional: `paymentMethodId`, `tariffId`,
+`autocharge`, `reservationId`, `amount`.
 
 ## 4. Session state
 
-- `GET /app/session/active`, current active session(s)
+- `GET /app/session/active`, 404s even while a home-charger session is
+  charging; use the session embedded in charge-points instead
 - `GET /app/session/{id}`, a session
-- `POST /app/session/{id}/stop`, stop charging
+- `POST /app/session/{id}/end`, stop charging
 
 ## 5. Vehicle state-of-charge (SoC)
 
@@ -89,9 +91,8 @@ stored REST attribute**; populated from the charger's OCPP SoC meter reports
 and pushed via the `EVSEChargingPercentageChanged` event (rendered by
 `renderEvseBatteryPercent`). Over REST the field is empty/absent unless a
 session is **actively charging** AND the charger + vehicle actually report SoC
-(ISO 15118 / OCPP). Many AC home chargers never send it. Confirmed empty on a
-live charging session (`/app/session/active` returned `carBatteryPercent: ""`,
-and it is absent from the embedded charge-points session).
+(ISO 15118 / OCPP). Many AC home chargers never send it. Confirmed absent from
+the embedded charge-points session while charging.
 
 The integration reads `carBatteryPercent` from the embedded session if present,
 so it works for SoC-capable hardware, but expects `unknown` otherwise. Real

@@ -13,9 +13,9 @@ Usage:
   python3 exploren.py login            # authenticate, cache token
   python3 exploren.py refresh          # force a token refresh
   python3 exploren.py chargers         # list your chargers + evse ids
-  python3 exploren.py active           # current active session (404 = none)
+  python3 exploren.py active           # current active session
   python3 exploren.py soc              # vehicle state-of-charge, if reported
-  python3 exploren.py start <evseId>   # start charging ("Tap to confirm charge")
+  python3 exploren.py start <evse.id>  # start charging; internal id, not identifier
   python3 exploren.py stop <sessionId> # stop charging
   python3 exploren.py get <path>       # GET an arbitrary /app/... path
 
@@ -174,24 +174,29 @@ def chargers():
     _show(*authed_request("GET", "/app/personal/charge-points"))
 
 
+def _active_session():
+    status, data = authed_request("GET", "/app/personal/charge-points")
+    if status != 200:
+        _show(status, data)
+        sys.exit(1)
+    return _find_key(data, "session")
+
+
 def active():
-    status, data = authed_request("GET", "/app/session/active")
-    if status == 404:
+    session = _active_session()
+    if session is None:
         print("No active session.")
         return
-    _show(status, data)
+    _show(200, session)
 
 
 def soc():
-    status, data = authed_request("GET", "/app/session/active")
-    if status == 404:
+    session = _active_session()
+    if session is None:
         print("No active session, so no state-of-charge.")
         return
-    if status != 200:
-        _show(status, data)
-        return
-    pct = _find_key(data, "carBatteryPercent")
-    state = _find_key(data, "chargingState") or _find_key(data, "evseStatus")
+    pct = session.get("carBatteryPercent")
+    state = session.get("chargingState") or session.get("evseStatus")
     if pct is None or pct == "":
         print(f"No SoC value (carBatteryPercent={pct!r}, chargingState={state!r}). "
               "Empty unless actively charging AND the charger/vehicle report SoC.")
